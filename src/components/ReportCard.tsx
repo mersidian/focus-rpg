@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useGame } from "./GameProvider";
 import { SLACKED_XP_MULTIPLIER } from "@/lib/constants";
 import { clock, groupNumber, hours, sinceLabel } from "@/lib/format";
+import { useProjectSearch } from "./useProjectSearch";
 
 const DRAFT_KEY = "focusrpg:draft";
 
@@ -22,25 +23,14 @@ export function ReportCard() {
   const [newProjectName, setNewProjectName] = useState("");
   const [note, setNote] = useState("");
   const [creating, setCreating] = useState(projects.length === 0);
-  const [query, setQuery] = useState("");
   const nameInput = useRef<HTMLInputElement>(null);
-
-  /*
-   * The search narrows the chips and nothing else: it never changes which
-   * project is chosen on its own. The chosen one stays on screen whatever the
-   * query, so the row always shows what the button below is about to log to.
-   */
-  const needle = query.trim().toLowerCase();
-  const matches = needle
-    ? projects.filter((p) => p.name.toLowerCase().includes(needle))
-    : projects;
-  const shown =
-    !creating && projectId && !matches.some((p) => p.id === projectId)
-      ? [...projects.filter((p) => p.id === projectId), ...matches]
-      : matches;
+  const { query, setQuery, matches, shown, unmatched } = useProjectSearch(
+    projects,
+    creating ? null : projectId,
+  );
   const startNew = () => {
     setCreating(true);
-    if (needle && matches.length === 0 && !newProjectName) setNewProjectName(query.trim());
+    if (unmatched && !newProjectName) setNewProjectName(unmatched);
   };
 
   /*
@@ -135,7 +125,7 @@ export function ReportCard() {
               if (matches.length > 0) {
                 setCreating(false);
                 setProjectId(matches[0].id);
-              } else if (needle) {
+              } else if (unmatched) {
                 startNew();
               }
             }}
@@ -186,13 +176,13 @@ export function ReportCard() {
               className="rounded-sm border border-dashed border-rule px-3 py-2 text-body text-faint transition-colors hover:text-dim"
               style={creating ? { borderColor: "var(--action)", color: "var(--action)" } : undefined}
             >
-              {needle && matches.length === 0 ? `New project “${query.trim()}”` : "New project"}
+              {unmatched ? `New project “${unmatched}”` : "New project"}
             </button>
           </div>
         )}
 
-        {needle && matches.length === 0 && !creating && (
-          <p className="mt-3 text-body text-faint">No project matches “{query.trim()}”.</p>
+        {unmatched && !creating && (
+          <p className="mt-3 text-body text-faint">No project matches “{unmatched}”.</p>
         )}
 
         {creating && (

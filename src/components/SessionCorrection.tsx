@@ -7,6 +7,7 @@ import { SLACKED_XP_MULTIPLIER } from "@/lib/constants";
 import { groupNumber, hours, sinceLabel } from "@/lib/format";
 import type { Snapshot } from "@/lib/game-types";
 import { UnlockToast } from "./UnlockToast";
+import { useProjectSearch } from "./useProjectSearch";
 
 type Project = {
   id: string;
@@ -52,6 +53,10 @@ export function SessionCorrection({
   const [error, setError] = useState<string | null>(null);
   const [unlocked, setUnlocked] = useState<Snapshot["unlocked"]>([]);
   const [pending, startTransition] = useTransition();
+  const { query, setQuery, matches, shown, unmatched } = useProjectSearch(
+    projects,
+    creating ? null : projectId,
+  );
 
   if (!open) {
     return (
@@ -70,6 +75,10 @@ export function SessionCorrection({
 
   const chosen = creating ? newName.trim().length > 0 : Boolean(projectId);
   const slacked = Math.round(baseXp * SLACKED_XP_MULTIPLIER);
+  const startNew = () => {
+    setCreating(true);
+    if (unmatched && !newName) setNewName(unmatched);
+  };
 
   const save = () =>
     startTransition(async () => {
@@ -100,8 +109,29 @@ export function SessionCorrection({
     <div className="mt-3 rounded-sm border border-rule p-4">
       <p className="text-body text-text">What was this session actually for?</p>
 
+      {projects.length > 0 && (
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            if (matches.length > 0) {
+              setCreating(false);
+              setProjectId(matches[0].id);
+            } else if (unmatched) {
+              startNew();
+            }
+          }}
+          placeholder="Search projects"
+          aria-label="Search projects"
+          className="mt-3 w-full rounded-sm border border-rule bg-lift px-3 py-2 text-field placeholder:text-faint"
+        />
+      )}
+
       <div className="mt-3 flex flex-wrap gap-2">
-        {projects.map((p) => {
+        {shown.map((p) => {
           const selected = !creating && projectId === p.id;
           return (
             <button
@@ -130,13 +160,17 @@ export function SessionCorrection({
         })}
         <button
           type="button"
-          onClick={() => setCreating(true)}
+          onClick={startNew}
           className="rounded-sm border border-dashed border-rule px-3 py-2 text-body text-faint hover:text-dim"
           style={creating ? { borderColor: "var(--tier)", color: "var(--tier)" } : undefined}
         >
-          New project
+          {unmatched ? `New project “${unmatched}”` : "New project"}
         </button>
       </div>
+
+      {unmatched && !creating && (
+        <p className="mt-3 text-body text-faint">No project matches “{unmatched}”.</p>
+      )}
 
       {creating && (
         <input
