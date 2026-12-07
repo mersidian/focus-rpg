@@ -22,7 +22,26 @@ export function ReportCard() {
   const [newProjectName, setNewProjectName] = useState("");
   const [note, setNote] = useState("");
   const [creating, setCreating] = useState(projects.length === 0);
+  const [query, setQuery] = useState("");
   const nameInput = useRef<HTMLInputElement>(null);
+
+  /*
+   * The search narrows the chips and nothing else: it never changes which
+   * project is chosen on its own. The chosen one stays on screen whatever the
+   * query, so the row always shows what the button below is about to log to.
+   */
+  const needle = query.trim().toLowerCase();
+  const matches = needle
+    ? projects.filter((p) => p.name.toLowerCase().includes(needle))
+    : projects;
+  const shown =
+    !creating && projectId && !matches.some((p) => p.id === projectId)
+      ? [...projects.filter((p) => p.id === projectId), ...matches]
+      : matches;
+  const startNew = () => {
+    setCreating(true);
+    if (needle && matches.length === 0 && !newProjectName) setNewProjectName(query.trim());
+  };
 
   /*
    * The draft survives a refresh mid-report, and it can only be read after
@@ -106,8 +125,29 @@ export function ReportCard() {
         <h2 className="text-lead text-text">What were you working on?</h2>
 
         {projects.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {projects.map((p) => {
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              if (matches.length > 0) {
+                setCreating(false);
+                setProjectId(matches[0].id);
+              } else if (needle) {
+                startNew();
+              }
+            }}
+            placeholder="Search projects"
+            aria-label="Search projects"
+            className="mt-4 w-full rounded-sm border border-rule bg-lift px-4 py-3 text-field placeholder:text-faint"
+          />
+        )}
+
+        {projects.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {shown.map((p) => {
               const selected = !creating && projectId === p.id;
               return (
                 <button
@@ -142,13 +182,17 @@ export function ReportCard() {
             })}
             <button
               type="button"
-              onClick={() => setCreating(true)}
+              onClick={startNew}
               className="rounded-sm border border-dashed border-rule px-3 py-2 text-body text-faint transition-colors hover:text-dim"
               style={creating ? { borderColor: "var(--action)", color: "var(--action)" } : undefined}
             >
-              New project
+              {needle && matches.length === 0 ? `New project “${query.trim()}”` : "New project"}
             </button>
           </div>
+        )}
+
+        {needle && matches.length === 0 && !creating && (
+          <p className="mt-3 text-body text-faint">No project matches “{query.trim()}”.</p>
         )}
 
         {creating && (
